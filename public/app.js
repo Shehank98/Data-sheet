@@ -292,11 +292,12 @@ function renderGrouper(containerId, data, parents, kind) {
     </div>
     <div class="groups-panel" data-drop="panel">
       <div class="col-head"><h3>Suggested groups</h3></div>
+      <input type="search" class="search-grp" placeholder="Search groups (name or member)…" />
       <div class="groups-grid"></div>
     </div>`;
   host.appendChild(grid);
 
-  const ctx = { host, data, parents, kind, search: '', selected: new Set() };
+  const ctx = { host, data, parents, kind, search: '', groupSearch: '', selected: new Set() };
 
   // events
   toolbar.querySelector('.act-new').onclick = () => {
@@ -326,6 +327,10 @@ function renderGrouper(containerId, data, parents, kind) {
   };
   grid.querySelector('.act-clear-sel').onclick = () => { ctx.selected.clear(); renderUngrouped(ctx); };
   grid.querySelector('.act-group-sel').onclick = () => groupSelected(ctx);
+  grid.querySelector('.search-grp').addEventListener('input', (e) => {
+    ctx.groupSearch = e.target.value.toLowerCase();
+    renderGroups(ctx);
+  });
 
   wireDnd(ctx);
   rerender(ctx);
@@ -379,7 +384,13 @@ function groupSelected(ctx) {
 
 function renderGroups(ctx) {
   const grid = $('.groups-grid', ctx.host);
-  grid.innerHTML = ctx.data.groups.map((g) => {
+  const term = ctx.groupSearch;
+  const shown = term
+    ? ctx.data.groups.filter((g) =>
+        g.canonical.toLowerCase().includes(term) ||
+        g.members.some((m) => m.toLowerCase().includes(term)))
+    : ctx.data.groups;
+  grid.innerHTML = shown.map((g) => {
     const chips = g.members.map((m) => chipHtml(m, {
       group: g.id, removable: true, canonical: m === g.canonical, parent: ctx.parents[m]
     })).join('');
@@ -391,8 +402,8 @@ function renderGroups(ctx) {
       <div class="gc-count">${g.members.length} member${g.members.length === 1 ? '' : 's'}</div>
       <div class="chip-list">${chips}</div>
     </div>`;
-  }).join('') || '<span class="muted" style="font-size:12px">No groups yet. Drag chips together or click “+ New Group”.</span>';
-  $('.g-count', ctx.host).textContent = ctx.data.groups.length;
+  }).join('') || `<span class="muted" style="font-size:12px">${term ? 'No groups match your search.' : 'No groups yet. Drag chips together or click “+ New Group”.'}</span>`;
+  $('.g-count', ctx.host).textContent = term ? `${shown.length}/${ctx.data.groups.length}` : ctx.data.groups.length;
 
   // wire canonical inputs + remove buttons
   $$('.canonical-input', ctx.host).forEach((inp) => {
