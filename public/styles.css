@@ -20,6 +20,10 @@
 }
 
 * { box-sizing: border-box; }
+/* The `hidden` attribute must always win over class-based display rules
+   (e.g. .loading-overlay/.modal-backdrop use display:grid, which would
+   otherwise override the UA [hidden]{display:none} due to equal specificity). */
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body {
   background: radial-gradient(1200px 600px at 80% -10%, #18202d 0%, var(--bg) 55%) fixed;
