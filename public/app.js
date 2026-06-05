@@ -232,7 +232,13 @@ async function submitMapping() {
 // ---------------------------------------------------------------------------
 function suggestionToData(result) {
   const groups = result.groups.map((g) => ({ id: nextId(), canonical: g.canonical, members: g.members.slice() }));
-  return { groups, ungrouped: result.ungrouped.slice() };
+  // Every name that had no match becomes its own single-member group, so each
+  // media group / channel is represented as a group (some with 1 name, some
+  // with several). Nothing is left sitting in "Ungrouped" by default.
+  for (const name of result.ungrouped) {
+    groups.push({ id: nextId(), canonical: name, members: [name] });
+  }
+  return { groups, ungrouped: [] };
 }
 
 async function loadMediaGroups() {
