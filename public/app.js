@@ -683,4 +683,21 @@ function init() {
   goStep(1);
 }
 
-document.addEventListener('DOMContentLoaded', init);
+// Surface any uncaught error/rejection as a toast (so failures are never silent)
+// and make sure the loading overlay can never get stuck covering the page.
+window.addEventListener('error', (e) => {
+  if ($('#loading')) $('#loading').hidden = true;
+  toast('Error: ' + (e.message || 'unexpected'), 'error');
+});
+window.addEventListener('unhandledrejection', (e) => {
+  if ($('#loading')) $('#loading').hidden = true;
+  const m = (e.reason && e.reason.message) || String(e.reason || 'unexpected');
+  if (m !== 'session-expired') toast('Error: ' + m, 'error');
+});
+
+// Run init whether or not DOMContentLoaded has already fired.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
