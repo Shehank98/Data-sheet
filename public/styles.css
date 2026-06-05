@@ -172,6 +172,17 @@ button { font-family: inherit; cursor: pointer; border-radius: 8px; font-size: 1
 }
 .chip:hover { border-color: var(--accent); }
 .chip.canonical { background: #1c3354; border-color: var(--accent); color: #cfe0ff; }
+.chip.selected { background: #143b2c; border-color: var(--green); color: #b8f0d4; box-shadow: 0 0 0 1px var(--green) inset; }
+.chip.selected::before { content: "✓ "; color: var(--green); font-weight: 700; }
+
+.link-btn { background: none; border: none; color: var(--accent); font-size: 12px; padding: 0; }
+.link-btn:hover { text-decoration: underline; }
+.sel-bar {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  background: rgba(46,166,107,.12); border: 1px solid var(--green-2);
+  border-radius: 8px; padding: 8px 12px;
+}
+.sel-bar .sel-count { font-weight: 600; color: #b8f0d4; flex: 1; }
 .chip .chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 .chip .chip-parent { color: var(--muted); font-size: 11px; }
 .chip .chip-x {

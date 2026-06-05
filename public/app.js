@@ -281,8 +281,13 @@ function renderGrouper(containerId, data, parents, kind) {
   const grid = el('div', 'grouper');
   grid.innerHTML = `
     <div class="ungrouped-panel" data-drop="ungrouped">
-      <div class="col-head"><h3>Ungrouped</h3></div>
+      <div class="col-head"><h3>Ungrouped</h3><button class="link-btn act-selall">Select all shown</button></div>
       <input type="search" class="search-ung" placeholder="Search ungrouped…" />
+      <div class="sel-bar" hidden>
+        <span class="sel-count"></span>
+        <button class="primary-btn small act-group-sel">Group selected</button>
+        <button class="ghost-btn small act-clear-sel">Clear</button>
+      </div>
       <div class="chip-list ung-list"></div>
     </div>
     <div class="groups-panel" data-drop="panel">
@@ -291,7 +296,7 @@ function renderGrouper(containerId, data, parents, kind) {
     </div>`;
   host.appendChild(grid);
 
-  const ctx = { host, data, parents, kind, search: '' };
+  const ctx = { host, data, parents, kind, search: '', selected: new Set() };
 
   // events
   toolbar.querySelector('.act-new').onclick = () => {
@@ -315,6 +320,12 @@ function renderGrouper(containerId, data, parents, kind) {
     ctx.search = e.target.value.toLowerCase();
     renderUngrouped(ctx);
   });
+  grid.querySelector('.act-selall').onclick = () => {
+    shownUngrouped(ctx).forEach((n) => ctx.selected.add(n));
+    renderUngrouped(ctx);
+  };
+  grid.querySelector('.act-clear-sel').onclick = () => { ctx.selected.clear(); renderUngrouped(ctx); };
+  grid.querySelector('.act-group-sel').onclick = () => groupSelected(ctx);
 
   wireDnd(ctx);
   rerender(ctx);
@@ -324,20 +335,46 @@ function renderGrouper(containerId, data, parents, kind) {
 function chipHtml(name, opts = {}) {
   const parent = opts.parent ? `<span class="chip-parent">· ${esc(opts.parent)}</span>` : '';
   const x = opts.removable ? `<span class="chip-x" title="Remove">✕</span>` : '';
-  const cls = 'chip' + (opts.canonical ? ' canonical' : '');
+  const cls = 'chip' + (opts.canonical ? ' canonical' : '') + (opts.selected ? ' selected' : '');
   return `<div class="${cls}" data-name="${esc(name)}"${opts.group ? ` data-group="${opts.group}"` : ''}>` +
     `<span class="chip-label" title="${esc(name)}">${esc(name)}</span>${parent}${x}</div>`;
 }
 
-function renderUngrouped(ctx) {
-  const list = $('.ung-list', ctx.host);
+// Ungrouped names currently visible under the active search filter.
+function shownUngrouped(ctx) {
   const term = ctx.search;
-  const items = ctx.data.ungrouped
+  return ctx.data.ungrouped
     .filter((n) => !term || n.toLowerCase().includes(term))
     .sort((a, b) => a.localeCompare(b));
-  list.innerHTML = items.map((n) => chipHtml(n, { parent: ctx.parents[n] })).join('') ||
+}
+
+function renderUngrouped(ctx) {
+  const list = $('.ung-list', ctx.host);
+  const items = shownUngrouped(ctx);
+  // Drop names that are no longer ungrouped from the selection set.
+  for (const n of [...ctx.selected]) if (!ctx.data.ungrouped.includes(n)) ctx.selected.delete(n);
+
+  list.innerHTML = items.map((n) => chipHtml(n, { parent: ctx.parents[n], selected: ctx.selected.has(n) })).join('') ||
     '<span class="muted" style="font-size:12px">Nothing here — every name is in a group.</span>';
   $('.u-count', ctx.host).textContent = ctx.data.ungrouped.length;
+
+  // Selection bar
+  const bar = $('.sel-bar', ctx.host);
+  const count = ctx.selected.size;
+  bar.hidden = count === 0;
+  if (count > 0) $('.sel-count', ctx.host).textContent = `${count} selected`;
+}
+
+// Group all currently-selected ungrouped names into one new group.
+function groupSelected(ctx) {
+  const names = [...ctx.selected].filter((n) => ctx.data.ungrouped.includes(n));
+  if (names.length === 0) { toast('Select some chips first.', ''); return; }
+  names.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  ctx.data.groups.unshift({ id: nextId(), canonical: names[0], members: names });
+  ctx.data.ungrouped = ctx.data.ungrouped.filter((n) => !ctx.selected.has(n));
+  ctx.selected.clear();
+  rerender(ctx);
+  toast(`Grouped ${names.length} names.`, 'success');
 }
 
 function renderGroups(ctx) {
@@ -430,12 +467,15 @@ function wireDnd(ctx) {
     if (drag.active) {
       const t = dropTargetAt(e.clientX, e.clientY);
       applyDrop(ctx, drag, t);
+    } else if (drag.from) {
+      // click on a group member → make it the canonical name
+      const g = ctx.data.groups.find((x) => x.id === drag.from);
+      if (g) { g.canonical = drag.name; rerender(ctx); }
     } else {
-      // treated as a click: clicking a member chip makes it canonical
-      if (drag.from) {
-        const g = ctx.data.groups.find((x) => x.id === drag.from);
-        if (g) { g.canonical = drag.name; rerender(ctx); }
-      }
+      // click on an ungrouped chip → toggle its selection
+      if (ctx.selected.has(drag.name)) ctx.selected.delete(drag.name);
+      else ctx.selected.add(drag.name);
+      renderUngrouped(ctx);
     }
     hideGhost();
     clearHot();
@@ -490,15 +530,23 @@ function applyDrop(ctx, drag, target) {
   if (dest.type === 'group' && dest.id === from) return; // same group
   if (dest.type === 'ungrouped' && !from) return; // already ungrouped
 
-  removeFromSource(ctx, name, from);
-  if (dest.type === 'group') {
-    const g = ctx.data.groups.find((x) => x.id === dest.id);
-    if (g && !g.members.includes(name)) g.members.push(name);
-  } else {
-    if (!ctx.data.ungrouped.includes(name)) ctx.data.ungrouped.push(name);
+  // If the dragged chip is part of a multi-selection (ungrouped only), move the
+  // whole selection at once; otherwise just the single chip.
+  let names = [name];
+  if (!from && ctx.selected.size > 1 && ctx.selected.has(name)) {
+    names = [...ctx.selected].filter((n) => ctx.data.ungrouped.includes(n));
   }
-  // keep external ctx.data reference consistent after possible array swaps
-  ctx.host._ctx.data = ctx.data;
+
+  const destGroup = dest.type === 'group' ? ctx.data.groups.find((x) => x.id === dest.id) : null;
+  for (const nm of names) {
+    removeFromSource(ctx, nm, from);
+    if (destGroup) {
+      if (!destGroup.members.includes(nm)) destGroup.members.push(nm);
+    } else if (!ctx.data.ungrouped.includes(nm)) {
+      ctx.data.ungrouped.push(nm);
+    }
+  }
+  ctx.selected.clear();
   rerender(ctx);
 }
 
