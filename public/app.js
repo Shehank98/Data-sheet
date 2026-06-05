@@ -274,6 +274,7 @@ function renderGrouper(containerId, data, parents, kind) {
     <div class="spacer"></div>
     <button class="ghost-btn act-new">+ New Group</button>
     <button class="ghost-btn act-suggest">↻ Auto-suggest remaining</button>
+    <button class="ghost-btn act-singles">Each ungrouped → own group</button>
     <button class="primary-btn act-confirm">Confirm &amp; continue →</button>`;
   host.appendChild(toolbar);
 
@@ -298,6 +299,17 @@ function renderGrouper(containerId, data, parents, kind) {
     rerender(ctx);
   };
   toolbar.querySelector('.act-suggest').onclick = () => autoSuggestRemaining(ctx);
+  toolbar.querySelector('.act-singles').onclick = () => {
+    // Turn every remaining ungrouped name into its own single-member group card.
+    if (ctx.data.ungrouped.length === 0) { toast('Nothing ungrouped.', ''); return; }
+    const n = ctx.data.ungrouped.length;
+    for (const name of ctx.data.ungrouped) {
+      ctx.data.groups.push({ id: nextId(), canonical: name, members: [name] });
+    }
+    ctx.data.ungrouped = [];
+    rerender(ctx);
+    toast(`Created ${n} single-name group${n === 1 ? '' : 's'}.`, 'success');
+  };
   toolbar.querySelector('.act-confirm').onclick = () => confirmGrouping(ctx);
   grid.querySelector('.search-ung').addEventListener('input', (e) => {
     ctx.search = e.target.value.toLowerCase();
