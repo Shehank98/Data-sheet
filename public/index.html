@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Plan Cleaner</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark">◧</span>
+      <div>
+        <h1>Media Plan Cleaner</h1>
+        <p class="subtitle">Group · clean · pivot · export — in-memory, nothing saved to disk</p>
+      </div>
+    </div>
+    <button id="resetBtn" class="ghost-btn" title="Start over">Reset</button>
+  </header>
+
+  <!-- Step progress -->
+  <nav class="stepper" id="stepper">
+    <div class="step" data-step="1"><span class="dot">1</span><span class="label">Upload</span><span class="attn" hidden></span></div>
+    <div class="step" data-step="2"><span class="dot">2</span><span class="label">Map Columns</span><span class="attn" hidden></span></div>
+    <div class="step" data-step="3"><span class="dot">3</span><span class="label">Media Groups</span><span class="attn" hidden></span></div>
+    <div class="step" data-step="4"><span class="dot">4</span><span class="label">Channels</span><span class="attn" hidden></span></div>
+    <div class="step" data-step="5"><span class="dot">5</span><span class="label">Report</span><span class="attn" hidden></span></div>
+  </nav>
+
+  <main id="main">
+
+    <!-- STEP 1 -->
+    <section class="panel" data-panel="1">
+      <h2>Step 1 — Upload your spreadsheet</h2>
+      <p class="muted">Drag &amp; drop or click to select an Excel / CSV file. Only the first sheet is used.</p>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload file">
+        <div class="dz-inner">
+          <div class="dz-icon">⬆</div>
+          <div class="dz-text"><strong>Drop your file here</strong> or click to browse</div>
+          <div class="dz-hint">.xlsx · .xls · .csv</div>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
+      </div>
+      <div id="uploadSummary" class="summary" hidden></div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="panel" data-panel="2" hidden>
+      <h2>Step 2 — Map your columns</h2>
+      <p class="muted">We auto-detected these. Confirm or change them.</p>
+      <div class="map-grid">
+        <label>Year <select id="map-year"></select></label>
+        <label>Media Group <select id="map-mediaGroup"></select></label>
+        <label>Channel <select id="map-channel"></select></label>
+        <label>Schedule Value <select id="map-scheduleValue"></select></label>
+      </div>
+      <div id="mapWarning" class="warning" hidden></div>
+      <div class="actions">
+        <button id="mapBackBtn" class="ghost-btn">Back</button>
+        <button id="mapNextBtn" class="primary-btn">Continue →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3 & 4 share the grouping component -->
+    <section class="panel" data-panel="3" hidden>
+      <h2>Step 3 — Group Media Group names</h2>
+      <p class="muted">Drag chips between the ungrouped list and group cards. Click a chip to make it the canonical name.</p>
+      <div id="grouper-3"></div>
+    </section>
+
+    <section class="panel" data-panel="4" hidden>
+      <h2>Step 4 — Group Channel names</h2>
+      <p class="muted">Each channel shows its parent Media Group for context. Same controls as the previous step.</p>
+      <div id="grouper-4"></div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="panel wide" data-panel="5" hidden>
+      <h2>Step 5 — Report &amp; export</h2>
+      <div class="tabs">
+        <button class="tab active" data-tab="pivot">Pivot Table</button>
+        <button class="tab" data-tab="preview">Full Data Preview</button>
+        <div class="export-actions">
+          <button id="dlPivot" class="primary-btn small">⬇ Download Pivot Report</button>
+          <button id="dlCleaned" class="primary-btn small alt">⬇ Download Cleaned Data</button>
+        </div>
+      </div>
+
+      <div class="tab-body" data-tabbody="pivot">
+        <div class="pivot-controls">
+          <label class="inline">Filter Media Group
+            <select id="pivotFilter"><option value="">All</option></select>
+          </label>
+          <span id="pivotMeta" class="muted"></span>
+        </div>
+        <div class="table-scroll">
+          <table id="pivotTable" class="data-table"></table>
+        </div>
+      </div>
+
+      <div class="tab-body" data-tabbody="preview" hidden>
+        <p class="muted" id="previewMeta"></p>
+        <div class="table-scroll">
+          <table id="previewTable" class="data-table"></table>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="reportBackBtn" class="ghost-btn">Back</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirmation modal -->
+  <div id="modal" class="modal-backdrop" hidden>
+    <div class="modal">
+      <h3 id="modalTitle">Confirm</h3>
+      <p id="modalBody"></p>
+      <div class="actions">
+        <button id="modalCancel" class="ghost-btn">Cancel</button>
+        <button id="modalConfirm" class="primary-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading overlay -->
+  <div id="loading" class="loading-overlay" hidden>
+    <div class="spinner"></div>
+    <div id="loadingText">Working…</div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Drag ghost -->
+  <div id="dragGhost" class="drag-ghost" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
