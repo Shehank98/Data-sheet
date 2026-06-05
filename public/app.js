@@ -100,7 +100,8 @@ const postJson = (url, body, lt) =>
 // Stepper / navigation
 // ---------------------------------------------------------------------------
 function goStep(n, force) {
-  if (!force && n > state.maxReached) return;
+  // Forward navigation (the normal flow) is always allowed. Jumping ahead via
+  // the step bar is restricted separately in the stepper click handler.
   state.step = n;
   state.maxReached = Math.max(state.maxReached, n);
   $$('.panel').forEach((p) => (p.hidden = Number(p.dataset.panel) !== n));
