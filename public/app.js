@@ -758,6 +758,10 @@ function init() {
   $('#dlCleaned').onclick = () => download('/api/export/cleaned');
   $('#reportBackBtn').onclick = () => goStep(4);
 
+  // Keepalive: ping the server periodically so the session never expires while
+  // the tab is open (grouping happens in-browser with no server calls).
+  setInterval(() => { fetch('/api/session').catch(() => {}); }, 4 * 60 * 1000);
+
   goStep(1);
 }
 
